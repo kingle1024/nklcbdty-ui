@@ -7,8 +7,13 @@ import {
   draftToInput,
   myCareerAllToText,
   myCareerErrorMessage,
+  noteDraftErrorMessage,
+  noteDraftToForm,
+  noteDraftToInput,
+  TroubleshootingDraft,
   withListDefaults,
   withNoteDefaults,
+  withNoteDraftDefaults,
 } from './myCareerApi';
 
 // axios 1.x 는 ESM 이라 CRA jest 가 변환하지 못한다. 여기서 쓰는 건 isAxiosError 뿐이라 그것만 흉내 낸다
@@ -152,5 +157,51 @@ describe('트러블슈팅 · 전체 복사', () => {
     expect(myCareerAllToText([], [note])).not.toContain('경력 기록');
     expect(myCareerAllToText([company], [])).not.toContain('트러블슈팅 기록');
     expect(myCareerAllToText([], [])).toBe('');
+  });
+});
+
+describe('트러블슈팅 AI 초안', () => {
+  const draft = withNoteDraftDefaults({
+    occurredOn: null,
+    project: '결제',
+    component: null,
+    title: '커넥션 풀 고갈',
+    severity: 'high',
+    errorCode: null,
+    symptom: 'HikariPool-1',
+    rootCause: null,
+    resolution: null,
+    verification: null,
+    prevention: null,
+    lesson: null,
+    tags: ['db'],
+  } as unknown as TroubleshootingDraft);
+
+  it('빠진 목록 칸과 표시를 채운다', () => {
+    expect(draft.techStack).toEqual([]);
+    expect(draft.referenceLinks).toEqual([]);
+    expect(draft.missing).toEqual([]);
+    expect(draft.duplicate).toBe(false);
+  });
+
+  it('편집 폼으로 바꿀 때 발생일이 없으면 폼 기본값(오늘)을 덮지 않는다', () => {
+    const form = noteDraftToForm(draft);
+    expect('occurredOn' in form).toBe(false);
+    expect(form.symptom).toBe('HikariPool-1');
+    expect(form.rootCause).toBe('');
+    expect(form.tags).toBe('db');
+    expect(noteDraftToForm({ ...draft, occurredOn: '2026-03-02' }).occurredOn).toBe('2026-03-02');
+  });
+
+  it('저장 요청에는 slug 를 보내지 않는다', () => {
+    const input = noteDraftToInput({ ...draft, occurredOn: '2026-03-02', rootCause: 'a', resolution: 'b' });
+    expect(input.slug).toBeNull();
+    expect(input.occurredOn).toBe('2026-03-02');
+    expect(input.tags).toEqual(['db']);
+  });
+
+  it('message 없는 404 는 아직 배포 전으로 본다', () => {
+    expect(noteDraftErrorMessage(axiosError(404))).toContain('아직 반영되지 않았습니다');
+    expect(noteDraftErrorMessage(axiosError(429, { message: '한 시간에 10번' }))).toBe('한 시간에 10번');
   });
 });

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { IonIcon } from '@ionic/react';
-import { addOutline, chevronDownOutline, chevronUpOutline } from 'ionicons/icons';
+import { addOutline, chevronDownOutline, chevronUpOutline, sparklesOutline } from 'ionicons/icons';
 import { TroubleshootingDetail, formatOccurredOn, severityMeta } from '../common/troubleshootingApi';
 import { EditButton } from './AdminCareer';
 
@@ -18,6 +18,8 @@ interface Props {
   notes: TroubleshootingDetail[] | null;
   unavailable: string;
   onAdd: () => void;
+  /** 'AI 로 채우기' — 장애 메모·로그를 붙여 넣어 초안을 받는다 */
+  onAiFill: () => void;
   onEdit: (note: TroubleshootingDetail) => void;
 }
 
@@ -27,7 +29,7 @@ interface Props {
  * 따로 상세 화면을 두지 않은 이유: 메뉴를 나누지 않고 경력과 한 화면에서 보려는 것이라,
  * 다른 화면으로 넘어가면 그 뜻이 없어진다.
  */
-const MyTroubleshootingList: React.FC<Props> = ({ notes, unavailable, onAdd, onEdit }) => {
+const MyTroubleshootingList: React.FC<Props> = ({ notes, unavailable, onAdd, onAiFill, onEdit }) => {
   const [openIds, setOpenIds] = useState<Set<number>>(new Set());
 
   const toggle = (id: number) =>
@@ -44,7 +46,12 @@ const MyTroubleshootingList: React.FC<Props> = ({ notes, unavailable, onAdd, onE
         <h2>트러블슈팅</h2>
         {notes && notes.length > 0 && <span className="cr-period">{notes.length}건</span>}
         <span className="cr-head-actions">
-          {!unavailable && <EditButton label="기록" icon={addOutline} onClick={onAdd} />}
+          {!unavailable && (
+            <>
+              <EditButton label="기록" icon={addOutline} onClick={onAdd} />
+              <EditButton label="AI 로 채우기" icon={sparklesOutline} onClick={onAiFill} />
+            </>
+          )}
         </span>
       </div>
 

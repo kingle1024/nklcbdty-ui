@@ -6,7 +6,7 @@ import { Helmet } from 'react-helmet';
 import CommonHeader from '../common/CommonHeader';
 import Sidebar from '../common/Sidebar';
 import { useAuth } from '../common/AuthContextType';
-import { TroubleshootingDetail, copyToClipboard } from '../common/troubleshootingApi';
+import { NoteForm, TroubleshootingDetail, copyToClipboard } from '../common/troubleshootingApi';
 import {
   CareerEntry,
   CareerForm,
@@ -29,6 +29,7 @@ import {
 import AdminCareerEditor, { CareerEditorApi, EditTarget } from './AdminCareerEditor';
 import AdminTroubleshootingEditor, { NoteEditTarget, NoteEditorApi } from './AdminTroubleshootingEditor';
 import MyTroubleshootingList from './MyTroubleshootingList';
+import MyTroubleshootingAiDraft from './MyTroubleshootingAiDraft';
 import MyCareerAiDraft from './MyCareerAiDraft';
 import { EditButton, EntryBody, ProjectItem } from './AdminCareer';
 import './Mypage.css';
@@ -66,6 +67,9 @@ const MyCareer: React.FC = () => {
   // 트러블슈팅만 못 불러온 사유(옛 서버 등). 경력은 그대로 보여 주고 그 칸 안에만 안내한다
   const [notesError, setNotesError] = useState('');
   const [noteTarget, setNoteTarget] = useState<NoteEditTarget | null>(null);
+  const [noteAiOpen, setNoteAiOpen] = useState(false);
+  // 트러블슈팅 AI 초안의 '고쳐서 저장' 으로 편집 모달을 열었으면, 닫을 때 남은 초안 화면으로 돌아간다
+  const [backToNoteAi, setBackToNoteAi] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   // AI 초안의 '고쳐서 저장' 으로 편집 모달을 열었으면, 닫을 때 남은 초안 화면으로 돌아간다
   const [backToAi, setBackToAi] = useState(false);
@@ -141,9 +145,23 @@ const MyCareer: React.FC = () => {
     load();
   };
 
-  const handleNoteSaved = () => {
+  const closeNoteEditor = () => {
     setNoteTarget(null);
+    if (backToNoteAi) {
+      setBackToNoteAi(false);
+      setNoteAiOpen(true);
+    }
+  };
+
+  const handleNoteSaved = () => {
+    closeNoteEditor();
     loadNotes();
+  };
+
+  const editNoteDraft = (preset: Partial<NoteForm>) => {
+    setNoteAiOpen(false);
+    setBackToNoteAi(true);
+    setNoteTarget({ preset });
   };
 
   // 프로젝트 칸 자동완성: 이미 쓴 프로젝트 이름 + 회사 이름
@@ -154,6 +172,7 @@ const MyCareer: React.FC = () => {
       notes={notes}
       unavailable={notesError === TS_UNAVAILABLE ? notesError : ''}
       onAdd={() => setNoteTarget({ preset: {} })}
+      onAiFill={() => setNoteAiOpen(true)}
       onEdit={(note) => setNoteTarget({ note })}
     />
   );
@@ -345,8 +364,15 @@ const MyCareer: React.FC = () => {
           api={MY_TS_API}
           target={noteTarget}
           projects={noteProjects}
-          onClose={() => setNoteTarget(null)}
+          onClose={closeNoteEditor}
           onSaved={handleNoteSaved}
+        />
+
+        <MyTroubleshootingAiDraft
+          isOpen={noteAiOpen}
+          onClose={() => setNoteAiOpen(false)}
+          onEditDraft={editNoteDraft}
+          onSaved={loadNotes}
         />
 
         <MyCareerAiDraft
