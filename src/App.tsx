@@ -42,6 +42,7 @@ import AdminTroubleshootingDetail from './pages/AdminTroubleshootingDetail';
 import AdminCareer from './pages/AdminCareer';
 import AdminWelfareCategories from './pages/AdminWelfareCategories';
 import AdminVisitors from './pages/AdminVisitors';
+import AdminCrawl from './pages/AdminCrawl';
 import Board from './pages/Board';
 import BoardDetail from './pages/BoardDetail';
 import BoardWrite from './pages/BoardWrite';
@@ -89,6 +90,7 @@ const App: React.FC = () => {
               <Route path='/admin/career' component={AdminCareer} exact={true} />
               <Route path='/admin/welfare-categories' component={AdminWelfareCategories} exact={true} />
               <Route path='/admin/visitors' component={AdminVisitors} exact={true} />
+              <Route path='/admin/crawl' component={AdminCrawl} exact={true} />
 
               {/* 자유게시판. :id 를 숫자로 못박아 /board/write 가 글 id 로 잡히지 않게 한다
                   (IonRouterOutlet 은 Switch 처럼 첫 매치만 쓰지 않아서 순서만으로는 부족하다) */}

@@ -1,0 +1,147 @@
+.crawl-main {
+  flex: 1;
+  min-width: 0;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.crawl-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.crawl-header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.crawl-header p {
+  margin: 4px 0 0;
+  color: #888;
+  font-size: 13px;
+}
+
+.crawl-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.crawl-notice,
+.crawl-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.crawl-notice {
+  background: #eef4ff;
+  color: #1e4fbf;
+}
+
+.crawl-error {
+  background: #fdecee;
+  color: #c0293b;
+}
+
+.crawl-loading {
+  display: flex;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.crawl-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #ececec;
+  border-radius: 10px;
+}
+
+.crawl-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.crawl-table th,
+.crawl-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #f1f1f1;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.crawl-table th {
+  background: #fafbfc;
+  font-size: 12px;
+  color: #666;
+  font-weight: 600;
+}
+
+.crawl-table tr:last-child td {
+  border-bottom: none;
+}
+
+.crawl-table.compact td {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.crawl-table .num {
+  text-align: right;
+}
+
+.crawl-table .company {
+  font-weight: 700;
+}
+
+.crawl-table .zero,
+.crawl-table .warn {
+  color: #c0293b;
+}
+
+.crawl-sub {
+  display: inline-block;
+  margin-left: 6px;
+  color: #999;
+  font-size: 12px;
+}
+
+.crawl-err-msg {
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #c0293b;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.crawl-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.crawl-badge.success { background: #e7f6ee; color: #0f7a43; }
+.crawl-badge.failed { background: #fdecee; color: #c0293b; }
+.crawl-badge.running { background: #eef4ff; color: #1e4fbf; }
+.crawl-badge.queued { background: #fff6e0; color: #9a6700; }
+.crawl-badge.none { background: #f1f1f1; color: #777; }
+
+.crawl-help {
+  margin: 8px 2px 0;
+  color: #999;
+  font-size: 12px;
+}
+
+.crawl-h2 {
+  margin: 28px 0 10px;
+  font-size: 16px;
+}
