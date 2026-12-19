@@ -280,18 +280,25 @@ const AdminCareer: React.FC = () => {
                   )}
                 </section>
 
-                {others.length > 0 && (
-                  <section className="ts-card cr-company">
-                    <div className="cr-company-head">
-                      <h2>기타 이력</h2>
-                    </div>
+                {/* 개인 프로젝트 칸과 같이, 비어 있어도 칸을 두고 추가 버튼을 단다. 수상·기타는 모달에서 종류를 바꾼다 */}
+                <section className="ts-card cr-company">
+                  <div className="cr-company-head">
+                    <h2>기타 이력</h2>
+                    <span className="cr-head-actions">
+                      <EditButton label="학력" icon={addOutline} onClick={() => add({ entryType: 'education' })} />
+                      <EditButton label="자격증" icon={addOutline} onClick={() => add({ entryType: 'certificate' })} />
+                    </span>
+                  </div>
+                  {others.length > 0 ? (
                     <div className="cr-projects">
                       {others.map((o) => (
                         <ProjectItem key={o.slug} entry={o} onEdit={edit} />
                       ))}
                     </div>
-                  </section>
-                )}
+                  ) : (
+                    <div className="cr-sub">학교·자격증·수상 이력을 적어 두세요.</div>
+                  )}
+                </section>
               </div>
             )}
           </div>
