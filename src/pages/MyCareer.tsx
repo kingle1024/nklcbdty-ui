@@ -220,18 +220,28 @@ const MyCareer: React.FC = () => {
                   );
                 })}
 
-                {personal.length > 0 && (
-                  <section className="ts-card cr-company">
-                    <div className="cr-company-head">
-                      <h2>개인 프로젝트</h2>
-                    </div>
+                {/* 개인 프로젝트는 붙일 회사 카드가 없다. 하나도 없을 때도 칸을 두고 추가 버튼을 단다 */}
+                <section className="ts-card cr-company">
+                  <div className="cr-company-head">
+                    <h2>개인 프로젝트</h2>
+                    <span className="cr-head-actions">
+                      <EditButton
+                        label="프로젝트"
+                        icon={addOutline}
+                        onClick={() => add({ entryType: 'project', company: '' })}
+                      />
+                    </span>
+                  </div>
+                  {personal.length > 0 ? (
                     <div className="cr-projects">
                       {personal.map((p) => (
                         <ProjectItem key={p.id} entry={p} onEdit={edit} />
                       ))}
                     </div>
-                  </section>
-                )}
+                  ) : (
+                    <div className="cr-sub">회사와 상관없이 직접 만든 프로젝트를 적어 두세요.</div>
+                  )}
+                </section>
 
                 {others.length > 0 && (
                   <section className="ts-card cr-company">
