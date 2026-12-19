@@ -7,7 +7,7 @@ import axios from 'axios';
 import API_URL from '../config';
 import { refreshOnce } from './UseTokenRefresh';
 import { CareerEntry, CareerEntryInput, CareerForm, careerToText, emptyForm } from './careerApi';
-import { TroubleshootingDetail, TroubleshootingInput, noteToText } from './troubleshootingApi';
+import { NoteForm, TroubleshootingDetail, TroubleshootingInput, noteToText } from './troubleshootingApi';
 
 const BASE = `${API_URL}/api/my-career`;
 
@@ -301,3 +301,113 @@ export const myCareerAllToText = (entries: CareerEntry[], notes: Troubleshooting
   if (notes.length) parts.push(myNotesToText(notes).trim());
   return parts.length ? `${parts.join('\n\n---\n\n')}\n` : '';
 };
+
+// ── 트러블슈팅 AI 초안 (/api/my-career/troubleshooting/draft) ──────────────────────
+
+/** AI 가 원문에서 뽑은 트러블슈팅 기록. 저장 요청 모양에 중복·빈 필수칸 표시가 붙는다 */
+export interface TroubleshootingDraft {
+  occurredOn: string | null;
+  project: string | null;
+  component: string | null;
+  title: string;
+  severity: string | null;
+  errorCode: string | null;
+  symptom: string | null;
+  rootCause: string | null;
+  resolution: string | null;
+  verification: string | null;
+  prevention: string | null;
+  lesson: string | null;
+  techStack: string[];
+  tags: string[];
+  /** 한 줄에 하나. "라벨: https://..." 또는 주소만 */
+  referenceLinks: string[];
+  /** 이미 저장된 기록과 제목이 같다 */
+  duplicate: boolean;
+  /** 원문에서 못 찾은 필수 칸(예: '발생일', '원인'). 있으면 바로 저장할 수 없고 고쳐서 저장해야 한다 */
+  missing: string[];
+}
+
+export interface TroubleshootingDraftResult {
+  drafts: TroubleshootingDraft[];
+  truncated: boolean;
+}
+
+/** AI 정리 오류 문장. 옛 서버(404/405)는 '아직 반영 안 됨' 으로 */
+export const noteDraftErrorMessage = (error: unknown): string => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as { message?: string } | undefined;
+    const status = error.response?.status;
+    if (!data?.message && (status === 404 || status === 405)) {
+      return '서버에 트러블슈팅 AI 정리 기능이 아직 반영되지 않았습니다. 잠시 후 다시 시도해 주세요.';
+    }
+  }
+  return draftErrorMessage(error);
+};
+
+/** 서버가 빠뜨린 칸을 채운다 */
+export const withNoteDraftDefaults = (d: TroubleshootingDraft): TroubleshootingDraft => ({
+  ...d,
+  techStack: d.techStack ?? [],
+  tags: d.tags ?? [],
+  referenceLinks: d.referenceLinks ?? [],
+  duplicate: !!d.duplicate,
+  missing: d.missing ?? [],
+});
+
+/** 장애 메모·대화·로그를 AI 로 읽어 초안을 받는다. 저장은 하지 않는다 */
+export const draftMyTroubleshooting = async (text: string, file: File | null): Promise<TroubleshootingDraftResult> => {
+  try {
+    const { data } = await withAuthRetry(() => {
+      const form = new FormData();
+      if (text.trim()) form.append('text', text);
+      if (file) form.append('file', file);
+      return axios.post<TroubleshootingDraftResult>(`${TS_BASE}/draft`, form, {
+        headers: authHeaders(),
+        timeout: 100_000,
+      });
+    });
+    return { drafts: (data.drafts ?? []).map(withNoteDraftDefaults), truncated: !!data.truncated };
+  } catch (error) {
+    throw new Error(noteDraftErrorMessage(error));
+  }
+};
+
+/** 초안 → 저장 요청. 필수 칸이 빈 초안(missing)에는 쓰지 않는다 */
+export const noteDraftToInput = (d: TroubleshootingDraft): TroubleshootingInput => ({
+  slug: null,
+  occurredOn: d.occurredOn ?? '',
+  project: d.project ?? '',
+  component: d.component,
+  title: d.title,
+  severity: d.severity,
+  errorCode: d.errorCode,
+  symptom: d.symptom ?? '',
+  rootCause: d.rootCause ?? '',
+  resolution: d.resolution ?? '',
+  verification: d.verification,
+  prevention: d.prevention,
+  lesson: d.lesson,
+  techStack: d.techStack,
+  tags: d.tags,
+  referenceLinks: d.referenceLinks,
+});
+
+/** 초안 → 편집 폼. 발생일이 없으면 폼 기본값(오늘)을 둔다 */
+export const noteDraftToForm = (d: TroubleshootingDraft): Partial<NoteForm> => ({
+  ...(d.occurredOn ? { occurredOn: d.occurredOn } : {}),
+  project: d.project ?? '',
+  component: d.component ?? '',
+  title: d.title ?? '',
+  severity: d.severity ?? '',
+  errorCode: d.errorCode ?? '',
+  symptom: d.symptom ?? '',
+  rootCause: d.rootCause ?? '',
+  resolution: d.resolution ?? '',
+  verification: d.verification ?? '',
+  prevention: d.prevention ?? '',
+  lesson: d.lesson ?? '',
+  techStack: d.techStack.join(', '),
+  tags: d.tags.join(', '),
+  referenceLinks: d.referenceLinks.join('\n'),
+});
