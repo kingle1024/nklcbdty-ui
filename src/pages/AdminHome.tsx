@@ -8,7 +8,7 @@ import {
   IonSpinner,
   IonIcon,
 } from '@ionic/react';
-import { lockClosedOutline, peopleOutline, trashOutline, logOutOutline, bugOutline, briefcaseOutline, pulseOutline } from 'ionicons/icons';
+import { lockClosedOutline, peopleOutline, trashOutline, logOutOutline, bugOutline, briefcaseOutline, pulseOutline, cloudDownloadOutline } from 'ionicons/icons';
 import { Helmet } from 'react-helmet';
 import CommonHeader from '../common/CommonHeader';
 import AdminSidebar from '../common/AdminSidebar';
@@ -166,6 +166,13 @@ const AdminHome: React.FC = () => {
                 <div>
                   <div style={{ fontWeight: 700 }}>접속 로그</div>
                   <div style={{ fontSize: 13, color: '#888' }}>사용자 접속 기록·국내 접속만 보기</div>
+                </div>
+              </div>
+              <div style={cardStyle} onClick={() => history.push('/admin/crawl')}>
+                <IonIcon icon={cloudDownloadOutline} style={{ fontSize: 28, color: '#d97706' }} />
+                <div>
+                  <div style={{ fontWeight: 700 }}>크롤링 관리</div>
+                  <div style={{ fontSize: 13, color: '#888' }}>회사별 재실행·크롤링 현황</div>
                 </div>
               </div>
               <div style={cardStyle} onClick={() => history.push('/admin/job-delete-requests')}>
