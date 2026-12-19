@@ -75,3 +75,45 @@ export const formatDuration = (startedAt: string | null, finishedAt: string | nu
 };
 
 export const TRIGGER_LABEL: Record<string, string> = { SCHEDULE: '정기', ADMIN: '수동' };
+
+/** 지금 대기·실행 중인가. 다른 경로(정기 크롤)가 돌리는 중이면 state 는 null 이고 lastRun 이 RUNNING 이다. */
+export const isInFlight = (c: CompanyCrawlStatus): boolean =>
+  c.state !== null || c.lastRun?.status === 'RUNNING';
+
+/** 실행 중이면 시작부터 지금까지. 시계가 어긋나 음수거나 하루를 넘으면 null. */
+export const formatElapsed = (startedAt: string | null | undefined, now: Date = new Date()): string | null => {
+  if (!startedAt) return null;
+  const ms = now.getTime() - new Date(startedAt).getTime();
+  if (!Number.isFinite(ms) || ms < 0 || ms > 24 * 3600 * 1000) return null;
+  const sec = Math.floor(ms / 1000);
+  return sec < 60 ? `${sec}초` : `${Math.floor(sec / 60)}분 ${sec % 60}초`;
+};
+
+export interface CrawlFinished {
+  companyCd: string;
+  companyNm: string;
+  run: CrawlRun;
+}
+
+/**
+ * 직전 현황에서 대기·실행 중이던 회사 가운데, 이번 현황에서 끝난(SUCCESS/FAILED) 실행을 고른다.
+ * 실행 요청 → 현황 폴링 사이에 크롤이 통째로 끝나도 lastRun 이 새 기록으로 바뀌었으면 잡는다.
+ */
+export const detectFinished = (
+  prev: CrawlStatusResponse | null,
+  next: CrawlStatusResponse
+): CrawlFinished[] => {
+  if (!prev) return [];
+  const before = new Map(prev.companies.map((c) => [c.companyCd, c]));
+  const finished: CrawlFinished[] = [];
+  next.companies.forEach((c) => {
+    const p = before.get(c.companyCd);
+    const run = c.lastRun;
+    if (!p || !isInFlight(p) || isInFlight(c) || !run) return;
+    if (run.status !== 'SUCCESS' && run.status !== 'FAILED') return;
+    const sameRunAsBefore = p.lastRun?.id === run.id && p.lastRun?.status === run.status;
+    if (sameRunAsBefore) return;
+    finished.push({ companyCd: c.companyCd, companyNm: c.companyNm, run });
+  });
+  return finished;
+};
