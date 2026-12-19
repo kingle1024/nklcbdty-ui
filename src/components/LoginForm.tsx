@@ -38,12 +38,13 @@ const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   /** 제출 전 클라이언트 검증. 문제가 없으면 null. */
   const validate = (): string | null => {
     if (!email.trim() || !password) {
-      return '이메일과 비밀번호를 입력해 주세요.';
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return '이메일 형식이 올바르지 않습니다.';
+      return mode === 'signup' ? '이메일과 비밀번호를 입력해 주세요.' : '아이디와 비밀번호를 입력해 주세요.';
     }
     if (mode === 'signup') {
+      // 가입은 이메일로만 받는다. 로그인은 이메일이 아닌 아이디(예: ejy1024)로 바뀐 계정도 있어 형식을 보지 않는다.
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        return '이메일 형식이 올바르지 않습니다.';
+      }
       if (password.length < MIN_PASSWORD_LENGTH) {
         return `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상으로 입력해 주세요.`;
       }
@@ -112,10 +113,10 @@ const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       <form onSubmit={handleSubmit}>
         <div className="login-form__field">
           <IonInput
-            type="email"
+            type={mode === 'signup' ? 'email' : 'text'}
             value={email}
-            placeholder="이메일"
-            autocomplete="email"
+            placeholder={mode === 'signup' ? '이메일' : '아이디 또는 이메일'}
+            autocomplete={mode === 'signup' ? 'email' : 'username'}
             onIonInput={(e) => setEmail(e.detail.value ?? '')}
           />
         </div>
