@@ -9,10 +9,14 @@ import { isAdminLoggedIn } from '../common/adminApi';
 import {
   CompanyCrawlStatus,
   CrawlRun,
+  CrawlFinished,
   CrawlStatusResponse,
+  detectFinished,
   fetchCrawlStatus,
   formatCrawlTime,
   formatDuration,
+  formatElapsed,
+  isInFlight,
   runAllCrawls,
   runCrawl,
   TRIGGER_LABEL,
@@ -22,20 +26,31 @@ import './AdminCrawl.css';
 // 크롤이 대기·실행 중이면 자주, 아니면 가끔 현황을 다시 읽는다.
 const BUSY_POLL_MS = 4000;
 const IDLE_POLL_MS = 30000;
+// 화면에 남겨 둘 "방금 끝난 크롤" 결과 수
+const FINISHED_KEEP = 10;
 
+// 서버의 SUCCESS 는 크롤 → 저장 → 목록 캐시 갱신이 끝난 뒤에 찍힌다. 그래서 "완료" 로 보여 준다.
 const statusOf = (c: CompanyCrawlStatus): { label: string; className: string } => {
-  if (c.state === 'RUNNING') return { label: '실행 중', className: 'crawl-badge running' };
   if (c.state === 'QUEUED') return { label: '대기 중', className: 'crawl-badge queued' };
+  if (c.state === 'RUNNING') return { label: '진행 중', className: 'crawl-badge running' };
   const run = c.lastRun;
   if (!run) return { label: '기록 없음', className: 'crawl-badge none' };
-  if (run.status === 'SUCCESS') return { label: '성공', className: 'crawl-badge success' };
+  if (run.status === 'SUCCESS') return { label: '완료', className: 'crawl-badge success' };
   if (run.status === 'FAILED') return { label: '실패', className: 'crawl-badge failed' };
   // 다른 경로(정기 크롤)가 지금 돌리는 중
-  return { label: '실행 중', className: 'crawl-badge running' };
+  return { label: '진행 중', className: 'crawl-badge running' };
 };
 
 const runStatusLabel = (r: CrawlRun) =>
-  r.status === 'SUCCESS' ? '성공' : r.status === 'FAILED' ? '실패' : '실행 중';
+  r.status === 'SUCCESS' ? '완료' : r.status === 'FAILED' ? '실패' : '진행 중';
+
+const finishedText = ({ companyNm, run }: CrawlFinished): string => {
+  const duration = formatDuration(run.startedAt, run.finishedAt);
+  if (run.status === 'FAILED') {
+    return `${companyNm} 크롤 실패${duration ? ` (${duration})` : ''}${run.errorMessage ? ` — ${run.errorMessage}` : ''}`;
+  }
+  return `${companyNm} 크롤 완료 — 신규 ${run.newCount ?? 0}건${duration ? ` · ${duration}` : ''}`;
+};
 
 const errorMessageOf = (e: unknown, fallback: string): string => {
   const res = (e as { response?: { status?: number; data?: { message?: string } } })?.response;
@@ -59,7 +74,11 @@ const AdminCrawl: React.FC = () => {
     }
   }, [history]);
 
+  const [finished, setFinished] = useState<CrawlFinished[]>([]);
+  const [now, setNow] = useState(() => new Date());
+
   const requestSeq = useRef(0);
+  const lastData = useRef<CrawlStatusResponse | null>(null);
 
   const load = useCallback(async (quiet = false) => {
     const seq = ++requestSeq.current;
@@ -67,7 +86,16 @@ const AdminCrawl: React.FC = () => {
     try {
       const result = await fetchCrawlStatus();
       if (seq !== requestSeq.current) return;
+      // 진행하던 크롤이 끝났으면 결과(완료·신규 건수·소요 / 실패 사유)를 위에 띄운다.
+      const done = detectFinished(lastData.current, result);
+      lastData.current = result;
+      if (done.length > 0) {
+        setFinished((prev) => [...done, ...prev].slice(0, FINISHED_KEEP));
+        // "요청했습니다" 안내는 남은 크롤이 없으면 걷는다.
+        if (!result.companies.some(isInFlight)) setNotice(null);
+      }
       setData(result);
+      setNow(new Date());
       setError(null);
     } catch (e) {
       if (seq !== requestSeq.current) return;
@@ -81,21 +109,26 @@ const AdminCrawl: React.FC = () => {
     load();
   }, [load]);
 
-  const busy =
-    !!data &&
-    data.companies.some((c) => c.state !== null || c.lastRun?.status === 'RUNNING');
+  const busy = !!data && data.companies.some(isInFlight);
 
   useEffect(() => {
     const timer = window.setInterval(() => load(true), busy ? BUSY_POLL_MS : IDLE_POLL_MS);
     return () => window.clearInterval(timer);
   }, [busy, load]);
 
+  // 진행 중이면 경과 시간이 초 단위로 흐르게 한다.
+  useEffect(() => {
+    if (!busy) return undefined;
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
+
   const handleRun = async (c: CompanyCrawlStatus) => {
     setSubmitting(c.companyCd);
     setNotice(null);
     try {
       await runCrawl(c.companyCd);
-      setNotice(`${c.companyNm} 크롤을 시작했습니다.`);
+      setNotice(`${c.companyNm} 크롤을 요청했습니다. 끝나면 결과가 여기에 뜹니다.`);
     } catch (e) {
       setNotice(errorMessageOf(e, `${c.companyNm} 크롤 요청에 실패했습니다.`));
     } finally {
@@ -113,7 +146,7 @@ const AdminCrawl: React.FC = () => {
       setNotice(
         queued.length === 0
           ? '모든 회사가 이미 대기 중이거나 실행 중입니다.'
-          : `${queued.length}개 회사를 차례로 크롤합니다.`
+          : `${queued.length}개 회사를 차례로 크롤합니다. 한 곳씩 끝날 때마다 결과가 여기에 뜹니다.`
       );
     } catch (e) {
       setNotice(errorMessageOf(e, '전체 크롤 요청에 실패했습니다.'));
@@ -156,6 +189,22 @@ const AdminCrawl: React.FC = () => {
 
             {notice && <div className="crawl-notice">{notice}</div>}
             {error && <div className="crawl-error">{error}</div>}
+            {finished.length > 0 && (
+              <div className="crawl-finished">
+                <div className="crawl-finished-head">
+                  <strong>방금 끝난 크롤</strong>
+                  <button type="button" onClick={() => setFinished([])}>지우기</button>
+                </div>
+                <ul>
+                  {finished.map((f) => (
+                    <li key={f.run.id} className={f.run.status === 'FAILED' ? 'failed' : 'success'}>
+                      <span className="crawl-finished-at">{formatCrawlTime(f.run.finishedAt, now)}</span>
+                      {finishedText(f)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {loading && !data ? (
               <div className="crawl-loading"><IonSpinner name="crescent" /></div>
@@ -168,7 +217,7 @@ const AdminCrawl: React.FC = () => {
                         <th>회사</th>
                         <th>상태</th>
                         <th>마지막 실행</th>
-                        <th>마지막 성공</th>
+                        <th title="크롤 → 저장 → 목록 갱신까지 끝까지 성공한 시각(시작 시각이 아님)">마지막 완료</th>
                         <th className="num">신규</th>
                         <th className="num">노출 중</th>
                         <th className="num" title="링크 점검이 상세페이지를 못 열어 숨겨진 공고(end_date=2000-01-01)">링크오류</th>
@@ -181,11 +230,17 @@ const AdminCrawl: React.FC = () => {
                         const run = c.lastRun;
                         const duration = run ? formatDuration(run.startedAt, run.finishedAt) : null;
                         const inFlight = c.state !== null;
+                        const running = run?.status === 'RUNNING';
+                        const elapsed = running && c.state !== 'QUEUED' ? formatElapsed(run?.startedAt, now) : null;
                         return (
                           <tr key={c.companyCd}>
                             <td className="company">{c.companyNm}</td>
                             <td>
-                              <span className={badge.className}>{badge.label}</span>
+                              <span className={badge.className}>
+                                {isInFlight(c) && <IonSpinner name="dots" className="crawl-badge-spinner" />}
+                                {badge.label}
+                              </span>
+                              {elapsed && <span className="crawl-sub">{elapsed} 경과</span>}
                               {run?.status === 'FAILED' && !inFlight && run.errorMessage && (
                                 <div className="crawl-err-msg" title={run.errorMessage}>{run.errorMessage}</div>
                               )}
@@ -193,15 +248,19 @@ const AdminCrawl: React.FC = () => {
                             <td>
                               {run ? (
                                 <>
-                                  {formatCrawlTime(run.startedAt)}
+                                  {formatCrawlTime(run.startedAt, now)} 시작
                                   <span className="crawl-sub">
                                     {TRIGGER_LABEL[run.trigger] ?? run.trigger}
-                                    {duration ? ` · ${duration}` : ''}
+                                    {running
+                                      ? ' · 진행 중'
+                                      : run.finishedAt
+                                        ? ` · ${duration ? `${duration} 만에 ` : ''}${run.status === 'FAILED' ? '실패' : '완료'}`
+                                        : ''}
                                   </span>
                                 </>
                               ) : '-'}
                             </td>
-                            <td>{formatCrawlTime(c.lastSuccessAt)}</td>
+                            <td>{formatCrawlTime(c.lastSuccessAt, now)}</td>
                             <td className="num">{run?.newCount ?? '-'}</td>
                             <td className="num">
                               <strong className={c.liveCount === 0 ? 'zero' : undefined}>{c.liveCount}</strong>
@@ -232,7 +291,7 @@ const AdminCrawl: React.FC = () => {
                   </table>
                 </div>
                 <p className="crawl-help">
-                  신규 = 마지막 실행에서 새로 저장한 공고 수(기존 공고의 마감일 갱신은 세지 않음) · 노출 중 / 전체 = 지금 목록에 보이는 공고 / 쌓인 공고
+                  완료 = 크롤 → 저장 → 목록 갱신까지 끝난 것(요청이 접수된 것이 아님) · 신규 = 마지막 실행에서 새로 저장한 공고 수(기존 공고의 마감일 갱신은 세지 않음) · 노출 중 / 전체 = 지금 목록에 보이는 공고 / 쌓인 공고
                 </p>
 
                 <h2 className="crawl-h2">최근 실행 이력</h2>
@@ -259,7 +318,11 @@ const AdminCrawl: React.FC = () => {
                             <td>{nameOf(r.companyCd)}</td>
                             <td>{TRIGGER_LABEL[r.trigger] ?? r.trigger}{r.requestedBy ? ` (${r.requestedBy})` : ''}</td>
                             <td className={r.status === 'FAILED' ? 'warn' : undefined}>{runStatusLabel(r)}</td>
-                            <td>{formatDuration(r.startedAt, r.finishedAt) ?? '-'}</td>
+                            <td>
+                              {r.status === 'RUNNING'
+                                ? (formatElapsed(r.startedAt, now) ?? '-') + ' 경과'
+                                : formatDuration(r.startedAt, r.finishedAt) ?? '-'}
+                            </td>
                             <td className="num">{r.newCount ?? '-'}</td>
                             <td className="crawl-err-msg" title={r.errorMessage ?? ''}>{r.errorMessage ?? ''}</td>
                           </tr>

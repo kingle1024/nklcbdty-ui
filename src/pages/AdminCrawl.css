@@ -145,3 +145,58 @@
   margin: 28px 0 10px;
   font-size: 16px;
 }
+
+.crawl-badge-spinner {
+  width: 14px;
+  height: 10px;
+  margin-right: 4px;
+  vertical-align: middle;
+  color: inherit;
+}
+
+.crawl-finished {
+  border: 1px solid #ececec;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.crawl-finished-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.crawl-finished-head button {
+  background: none;
+  border: none;
+  color: #999;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.crawl-finished ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.crawl-finished li {
+  padding: 4px 0 4px 10px;
+  border-left: 3px solid #0f7a43;
+  margin-bottom: 4px;
+  color: #0f7a43;
+}
+
+.crawl-finished li.failed {
+  border-left-color: #c0293b;
+  color: #c0293b;
+}
+
+.crawl-finished-at {
+  color: #999;
+  margin-right: 8px;
+  font-size: 12px;
+}
