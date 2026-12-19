@@ -23,6 +23,14 @@ interface Props {
 const typeLabel = (value: string): string =>
   (ENTRY_TYPES.find((t) => t.value === value)?.label ?? value).replace(' (경력기술서)', '');
 
+/** 회사·프로젝트는 '~ 현재' 까지, 자격증처럼 끝이 없는 것은 그 달만 보인다 */
+const draftPeriod = (d: CareerDraft): string => {
+  if (d.entryType === 'company' || d.entryType === 'project' || d.endedOn) {
+    return formatPeriod(d);
+  }
+  return d.startedOn ? d.startedOn.slice(0, 7).replace('-', '.') : '';
+};
+
 /**
  * 마이페이지 "AI 로 채우기". 이력서·경력기술서를 붙여 넣거나 파일로 올리면 서버가 AI 로 항목을 뽑아 준다.
  *
@@ -189,12 +197,12 @@ const MyCareerAiDraft: React.FC<Props> = ({ isOpen, onClose, onEditDraft, onSave
           ) : (
             <>
               <p className="cr-ai-hint">
-                {drafts.length}건을 찾았습니다. 저장할 것을 고르세요. 고칠 게 있으면 &apos;고쳐서 저장&apos; 을 누르세요.
+                정리한 항목 {drafts.length}건. 저장할 것을 고르세요. 고칠 게 있으면 &apos;고쳐서 저장&apos; 을 누르세요.
                 {truncated && ' (글이 길어 앞부분만 읽었습니다.)'}
               </p>
               <ul className="cr-ai-list">
                 {drafts.map((d, i) => {
-                  const period = formatPeriod(d);
+                  const period = draftPeriod(d);
                   return (
                     <li key={`${i}-${d.title}`} className={selected.has(i) ? 'on' : ''}>
                       <label>
@@ -203,7 +211,7 @@ const MyCareerAiDraft: React.FC<Props> = ({ isOpen, onClose, onEditDraft, onSave
                         <span className="cr-ai-main">
                           <strong>{d.title}</strong>
                           <small>
-                            {[d.entryType !== 'company' ? d.company : null, d.team, d.role, period]
+                            {[d.company, d.team, d.role, period]
                               .filter(Boolean)
                               .join(' · ')}
                           </small>
