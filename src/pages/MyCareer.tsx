@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import { IonPage, IonContent, IonButton, IonSpinner, IonIcon, IonAlert } from '@ionic/react';
-import { copyOutline, checkmarkOutline, addOutline } from 'ionicons/icons';
+import { copyOutline, checkmarkOutline, addOutline, sparklesOutline } from 'ionicons/icons';
 import { Helmet } from 'react-helmet';
 import CommonHeader from '../common/CommonHeader';
 import Sidebar from '../common/Sidebar';
@@ -17,6 +17,7 @@ import {
 } from '../common/careerApi';
 import { createMyCareer, deleteMyCareer, fetchMyCareer, updateMyCareer } from '../common/myCareerApi';
 import AdminCareerEditor, { CareerEditorApi, EditTarget } from './AdminCareerEditor';
+import MyCareerAiDraft from './MyCareerAiDraft';
 import { EditButton, EntryBody, ProjectItem } from './AdminCareer';
 import './Mypage.css';
 import './AdminTroubleshooting.css';
@@ -40,6 +41,9 @@ const MyCareer: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [copyState, setCopyState] = useState<'idle' | 'done' | 'failed'>('idle');
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  // AI 초안의 '고쳐서 저장' 으로 편집 모달을 열었으면, 닫을 때 남은 초안 화면으로 돌아간다
+  const [backToAi, setBackToAi] = useState(false);
 
   // 마이페이지는 로그인 전용이다. 다른 마이페이지 화면과 같이 비로그인 진입은 메인으로 보낸다
   useEffect(() => {
@@ -80,9 +84,23 @@ const MyCareer: React.FC = () => {
   const edit = (entry: CareerEntry) => setEditTarget({ entry });
   const add = (preset: Partial<CareerForm> = {}) => setEditTarget({ preset });
 
-  const handleSaved = () => {
+  const closeEditor = () => {
     setEditTarget(null);
+    if (backToAi) {
+      setBackToAi(false);
+      setAiOpen(true);
+    }
+  };
+
+  const handleSaved = () => {
+    closeEditor();
     load();
+  };
+
+  const editDraft = (preset: Partial<CareerForm>) => {
+    setAiOpen(false);
+    setBackToAi(true);
+    setEditTarget({ preset });
   };
 
   return (
@@ -110,6 +128,10 @@ const MyCareer: React.FC = () => {
                 <IonButton size="default" onClick={() => add({ entryType: 'company' })} disabled={isLoading}>
                   <IonIcon slot="start" icon={addOutline} />
                   추가
+                </IonButton>
+                <IonButton fill="outline" size="default" onClick={() => setAiOpen(true)} disabled={isLoading}>
+                  <IonIcon slot="start" icon={sparklesOutline} />
+                  AI 로 채우기
                 </IonButton>
                 {/* 마크다운으로 복사 — 이력서·자기소개서 초안을 쓸 때 붙여 넣는 용도 */}
                 <IonButton
@@ -139,6 +161,10 @@ const MyCareer: React.FC = () => {
                   <IonButton onClick={() => add({ entryType: 'company' })}>
                     <IonIcon slot="start" icon={addOutline} />
                     첫 경력 추가
+                  </IonButton>
+                  <IonButton fill="outline" onClick={() => setAiOpen(true)}>
+                    <IonIcon slot="start" icon={sparklesOutline} />
+                    이력서로 한 번에 채우기
                   </IonButton>
                 </div>
               </div>
@@ -228,8 +254,15 @@ const MyCareer: React.FC = () => {
           api={MY_API}
           target={editTarget}
           companies={companies.map((c) => c.name)}
-          onClose={() => setEditTarget(null)}
+          onClose={closeEditor}
           onSaved={handleSaved}
+        />
+
+        <MyCareerAiDraft
+          isOpen={aiOpen}
+          onClose={() => setAiOpen(false)}
+          onEditDraft={editDraft}
+          onSaved={load}
         />
 
         <IonAlert

@@ -26,3 +26,136 @@
     justify-content: flex-start;
   }
 }
+
+/* "AI 로 채우기" 모달(MyCareerAiDraft). 모달은 .my-career 밖(body)에 붙으므로 범위를 두지 않는다 */
+.cr-ai-hint {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #444;
+}
+
+.cr-ai-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #888;
+}
+
+.cr-ai-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cr-ai-file-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #333;
+  background: #f3f4f6;
+  border-radius: 6px;
+  padding: 4px 8px;
+  word-break: break-all;
+}
+
+.cr-ai-file-name button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: #888;
+  padding: 0;
+}
+
+.cr-ai-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cr-ai-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px 6px 10px 10px;
+  opacity: 0.65;
+}
+
+.cr-ai-list li.on {
+  opacity: 1;
+  border-color: #93c5fd;
+  background: #f8fbff;
+}
+
+.cr-ai-list label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.cr-ai-list input[type='checkbox'] {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.cr-ai-type {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin-top: 1px;
+}
+
+.cr-ai-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cr-ai-main strong {
+  font-size: 14px;
+  color: #111;
+  word-break: break-word;
+}
+
+.cr-ai-main small {
+  font-size: 12px;
+  color: #666;
+}
+
+.cr-ai-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cr-ai-dup {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #b45309;
+  background: #fef3c7;
+  border-radius: 4px;
+  padding: 2px 6px;
+  margin-top: 1px;
+}
+
+.my-career-empty div {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+}

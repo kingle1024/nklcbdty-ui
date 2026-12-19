@@ -6,7 +6,7 @@
 import axios from 'axios';
 import API_URL from '../config';
 import { refreshOnce } from './UseTokenRefresh';
-import { CareerEntry, CareerEntryInput } from './careerApi';
+import { CareerEntry, CareerEntryInput, CareerForm, emptyForm } from './careerApi';
 
 const BASE = `${API_URL}/api/my-career`;
 
@@ -115,3 +115,96 @@ export const deleteMyCareer = async (id: number): Promise<void> => {
     throw new Error(myCareerErrorMessage(error, '삭제하지 못했습니다.'));
   }
 };
+
+/** AI 가 원문에서 뽑은 항목. 저장 요청 모양과 같고, 이미 저장된 것과 겹치면 duplicate */
+export interface CareerDraft extends CareerEntryInput {
+  duplicate: boolean;
+}
+
+export interface CareerDraftResult {
+  drafts: CareerDraft[];
+  /** 원문이 길어 앞부분만 읽었다 */
+  truncated: boolean;
+}
+
+/** 파일 한 개 상한. 서버 multipart 상한(10MB)과 맞춘다 */
+export const MAX_DRAFT_FILE_BYTES = 10 * 1024 * 1024;
+
+/** AI 정리 오류 문장. 옛 서버(404/405)는 '아직 반영 안 됨' 으로 — 프론트가 먼저 뜰 수 있다 */
+export const draftErrorMessage = (error: unknown): string => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as { message?: string } | undefined;
+    const status = error.response?.status;
+    if (!data?.message && (status === 404 || status === 405)) {
+      return '서버에 AI 정리 기능이 아직 반영되지 않았습니다. 잠시 후 다시 시도해 주세요.';
+    }
+    if (!data?.message && error.code === 'ECONNABORTED') {
+      return 'AI 가 너무 오래 걸려 멈췄습니다. 글을 조금 나눠서 다시 시도해 주세요.';
+    }
+  }
+  return myCareerErrorMessage(error, 'AI 로 정리하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+};
+
+/**
+ * 붙여 넣은 글이나 이력서 파일을 AI 로 읽어 초안을 받는다. 저장은 하지 않는다 —
+ * 화면에서 고른 것만 createMyCareer 로 저장한다. 서버가 모델을 갈아타며 최대 80초쯤 기다리므로 넉넉히 둔다.
+ */
+export const draftMyCareer = async (text: string, file: File | null): Promise<CareerDraftResult> => {
+  try {
+    const { data } = await withAuthRetry(() => {
+      // 재시도할 때 같은 FormData 를 다시 보내면 브라우저에 따라 본문이 비므로 매번 새로 만든다
+      const form = new FormData();
+      if (text.trim()) form.append('text', text);
+      if (file) form.append('file', file);
+      return axios.post<CareerDraftResult>(`${BASE}/draft`, form, { headers: authHeaders(), timeout: 100_000 });
+    });
+    return {
+      drafts: (data.drafts ?? []).map((d) => ({
+        ...d,
+        achievements: d.achievements ?? [],
+        techStack: d.techStack ?? [],
+        tags: d.tags ?? [],
+        referenceLinks: d.referenceLinks ?? [],
+        duplicate: !!d.duplicate,
+      })),
+      truncated: !!data.truncated,
+    };
+  } catch (error) {
+    throw new Error(draftErrorMessage(error));
+  }
+};
+
+/** 초안 → 저장 요청. duplicate 표시는 서버로 보내지 않는다 */
+export const draftToInput = (d: CareerDraft): CareerEntryInput => ({
+  entryType: d.entryType,
+  company: d.company,
+  title: d.title,
+  team: d.team,
+  role: d.role,
+  startedOn: d.startedOn,
+  endedOn: d.endedOn,
+  summary: d.summary,
+  description: d.description,
+  achievements: d.achievements,
+  techStack: d.techStack,
+  tags: d.tags,
+  referenceLinks: d.referenceLinks,
+});
+
+/** 초안 → 편집 폼. '고쳐서 저장' 이 편집 모달을 이 값으로 연다 */
+export const draftToForm = (d: CareerDraft): CareerForm =>
+  emptyForm({
+    entryType: d.entryType,
+    company: d.company ?? '',
+    title: d.title ?? '',
+    team: d.team ?? '',
+    role: d.role ?? '',
+    startedMonth: d.startedOn ? d.startedOn.slice(0, 7) : '',
+    endedMonth: d.endedOn ? d.endedOn.slice(0, 7) : '',
+    summary: d.summary ?? '',
+    description: d.description ?? '',
+    achievements: d.achievements.join('\n'),
+    techStack: d.techStack.join(', '),
+    tags: d.tags.join(', '),
+    referenceLinks: d.referenceLinks.join('\n'),
+  });
