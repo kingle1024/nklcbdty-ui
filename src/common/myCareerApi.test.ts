@@ -1,5 +1,5 @@
 import { CareerEntry } from './careerApi';
-import { myCareerErrorMessage, withListDefaults } from './myCareerApi';
+import { CareerDraft, draftErrorMessage, draftToForm, draftToInput, myCareerErrorMessage, withListDefaults } from './myCareerApi';
 
 // axios 1.x 는 ESM 이라 CRA jest 가 변환하지 못한다. 여기서 쓰는 건 isAxiosError 뿐이라 그것만 흉내 낸다
 // (adminApi 는 불러오는 순간 axios.create 를 부르므로, 토큰 갱신 모듈은 axios 를 쓰므로 같이 막는다).
@@ -46,5 +46,55 @@ describe('myCareerErrorMessage', () => {
 
   it('axios 오류가 아니면 기본 문구', () => {
     expect(myCareerErrorMessage(new Error('boom'), '저장하지 못했습니다.')).toBe('저장하지 못했습니다.');
+  });
+});
+
+describe('AI 초안 변환', () => {
+  const draft: CareerDraft = {
+    entryType: 'project',
+    company: 'A사',
+    title: '주문 개편',
+    team: null,
+    role: null,
+    startedOn: '2023-05-01',
+    endedOn: null,
+    summary: '한 줄',
+    description: null,
+    achievements: ['응답 40% 단축', '장애 0건'],
+    techStack: ['Java', 'Kafka'],
+    tags: ['backend'],
+    referenceLinks: ['블로그: https://example.com'],
+    duplicate: true,
+  };
+
+  it('저장 요청에는 duplicate 를 싣지 않는다', () => {
+    const input = draftToInput(draft);
+    expect(input).not.toHaveProperty('duplicate');
+    expect(input.title).toBe('주문 개편');
+    expect(input.techStack).toEqual(['Java', 'Kafka']);
+  });
+
+  it('편집 폼으로 바꾸면 월·줄·쉼표 꼴이 된다', () => {
+    const form = draftToForm(draft);
+    expect(form.startedMonth).toBe('2023-05');
+    expect(form.endedMonth).toBe('');
+    expect(form.achievements).toBe('응답 40% 단축\n장애 0건');
+    expect(form.techStack).toBe('Java, Kafka');
+    expect(form.referenceLinks).toBe('블로그: https://example.com');
+    expect(form.team).toBe('');
+  });
+});
+
+describe('draftErrorMessage', () => {
+  it('서버 문장이 있으면 그대로', () => {
+    expect(draftErrorMessage(axiosError(429, { message: '한 시간에 10번' }))).toBe('한 시간에 10번');
+  });
+
+  it('message 없는 404 는 아직 배포 전으로 본다', () => {
+    expect(draftErrorMessage(axiosError(404))).toContain('AI 정리 기능이 아직');
+  });
+
+  it('시간 초과는 나눠서 다시 하라고 한다', () => {
+    expect(draftErrorMessage({ isAxiosError: true, code: 'ECONNABORTED' })).toContain('오래 걸려');
   });
 });
