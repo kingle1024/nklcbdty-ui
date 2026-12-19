@@ -159,3 +159,70 @@
   justify-content: center;
   flex-wrap: wrap;
 }
+
+/* "트러블슈팅" 칸(MyTroubleshootingList). 카드를 누르면 본문이 펼쳐진다 */
+.my-ts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.my-ts-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.my-ts-item.open {
+  border-color: #93c5fd;
+}
+
+.my-ts-summary {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 36px 10px 12px;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.my-ts-summary .ts-card-top {
+  margin-bottom: 2px;
+}
+
+.my-ts-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary, #111);
+  word-break: break-word;
+}
+
+.my-ts-chevron {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: var(--text-muted);
+}
+
+.my-ts-body {
+  padding: 0 12px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.my-ts-body .ts-links {
+  margin-top: 10px;
+}
+
+.my-ts-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}

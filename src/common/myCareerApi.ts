@@ -6,7 +6,8 @@
 import axios from 'axios';
 import API_URL from '../config';
 import { refreshOnce } from './UseTokenRefresh';
-import { CareerEntry, CareerEntryInput, CareerForm, emptyForm } from './careerApi';
+import { CareerEntry, CareerEntryInput, CareerForm, careerToText, emptyForm } from './careerApi';
+import { TroubleshootingDetail, TroubleshootingInput, noteToText } from './troubleshootingApi';
 
 const BASE = `${API_URL}/api/my-career`;
 
@@ -208,3 +209,95 @@ export const draftToForm = (d: CareerDraft): CareerForm =>
     tags: d.tags.join(', '),
     referenceLinks: d.referenceLinks.join('\n'),
   });
+
+// ── 트러블슈팅 기록 (/api/my-career/troubleshooting) ─────────────────────────────
+// 내 경력 화면 안에서 함께 다룬다(메뉴를 나누지 않는다). 요청·응답 모양은 관리자 기록
+// (troubleshootingApi.ts)과 같아서 편집 폼·텍스트 만들기를 그대로 쓴다. slug 는 없다.
+
+const TS_BASE = `${BASE}/troubleshooting`;
+
+/** 옛 서버(이 API 가 아직 없음)에서 목록을 부르면 이 표시를 단 오류가 난다 — 화면은 칸 안에 안내만 한다 */
+export const TS_UNAVAILABLE = '서버에 트러블슈팅 기능이 아직 반영되지 않았습니다. 잠시 후 다시 시도해 주세요.';
+
+const tsErrorMessage = (error: unknown, fallback: string): string => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data as { message?: string } | undefined;
+    const status = error.response?.status;
+    if (!data?.message && (status === 404 || status === 405)) {
+      return TS_UNAVAILABLE;
+    }
+  }
+  return myCareerErrorMessage(error, fallback);
+};
+
+/** 서버가 빠뜨린 칸을 채운다. 화면은 배열이 늘 있다고 보고 .length 를 읽는다 */
+export const withNoteDefaults = (n: TroubleshootingDetail): TroubleshootingDetail => ({
+  ...n,
+  // 사용자 기록에는 slug 가 없다. 빈 문자열이면 텍스트로 뽑을 때 'slug' 줄이 빠진다
+  slug: n.slug ?? '',
+  techStack: n.techStack ?? [],
+  tags: n.tags ?? [],
+  referenceLinks: n.referenceLinks ?? [],
+});
+
+export const fetchMyTroubleshooting = async (): Promise<TroubleshootingDetail[]> => {
+  try {
+    const { data } = await withAuthRetry(() =>
+      axios.get<{ notes: TroubleshootingDetail[]; count: number }>(TS_BASE, { headers: authHeaders() }),
+    );
+    return (data.notes ?? []).map(withNoteDefaults);
+  } catch (error) {
+    throw new Error(tsErrorMessage(error, '트러블슈팅 기록을 가져오지 못했습니다.'));
+  }
+};
+
+export const createMyTroubleshooting = async (input: TroubleshootingInput): Promise<TroubleshootingDetail> => {
+  try {
+    const { data } = await withAuthRetry(() =>
+      axios.post<TroubleshootingDetail>(TS_BASE, input, { headers: authHeaders() }),
+    );
+    return withNoteDefaults(data);
+  } catch (error) {
+    throw new Error(tsErrorMessage(error, '저장하지 못했습니다.'));
+  }
+};
+
+export const updateMyTroubleshooting = async (
+  id: number,
+  input: TroubleshootingInput,
+): Promise<TroubleshootingDetail> => {
+  try {
+    const { data } = await withAuthRetry(() =>
+      axios.put<TroubleshootingDetail>(`${TS_BASE}/${id}`, input, { headers: authHeaders() }),
+    );
+    return withNoteDefaults(data);
+  } catch (error) {
+    throw new Error(tsErrorMessage(error, '저장하지 못했습니다.'));
+  }
+};
+
+export const deleteMyTroubleshooting = async (id: number): Promise<void> => {
+  try {
+    await withAuthRetry(() => axios.delete(`${TS_BASE}/${id}`, { headers: authHeaders() }));
+  } catch (error) {
+    throw new Error(tsErrorMessage(error, '삭제하지 못했습니다.'));
+  }
+};
+
+/** 트러블슈팅 기록 여러 건을 마크다운 한 덩어리로. 기록 사이는 `---` 로 끊는다 */
+export const myNotesToText = (notes: TroubleshootingDetail[]): string => {
+  // noteToText 가 기록마다 '# 제목' 으로 시작하므로 문서 제목과 섞이지 않게 한 단계 내린다
+  const body = notes.map((n) => noteToText(n).replace(/^#/gm, '##').trim()).join('\n\n---\n\n');
+  return `# 트러블슈팅 기록 ${notes.length}건\n\n${body}\n`;
+};
+
+/**
+ * '전체 복사' 본문 — 경력과 트러블슈팅을 한 문서로. 이력서·포트폴리오 초안에 통째로 붙여 쓰는 용도다.
+ * 한쪽이 비어 있으면 그쪽 제목도 넣지 않는다.
+ */
+export const myCareerAllToText = (entries: CareerEntry[], notes: TroubleshootingDetail[]): string => {
+  const parts: string[] = [];
+  if (entries.length) parts.push(careerToText(entries).trim());
+  if (notes.length) parts.push(myNotesToText(notes).trim());
+  return parts.length ? `${parts.join('\n\n---\n\n')}\n` : '';
+};

@@ -6,17 +6,29 @@ import { Helmet } from 'react-helmet';
 import CommonHeader from '../common/CommonHeader';
 import Sidebar from '../common/Sidebar';
 import { useAuth } from '../common/AuthContextType';
-import { copyToClipboard } from '../common/troubleshootingApi';
+import { TroubleshootingDetail, copyToClipboard } from '../common/troubleshootingApi';
 import {
   CareerEntry,
   CareerForm,
-  careerToText,
   formatPeriod,
   formatTenure,
   groupCareer,
 } from '../common/careerApi';
-import { createMyCareer, deleteMyCareer, fetchMyCareer, updateMyCareer } from '../common/myCareerApi';
+import {
+  TS_UNAVAILABLE,
+  createMyCareer,
+  createMyTroubleshooting,
+  deleteMyCareer,
+  deleteMyTroubleshooting,
+  fetchMyCareer,
+  fetchMyTroubleshooting,
+  myCareerAllToText,
+  updateMyCareer,
+  updateMyTroubleshooting,
+} from '../common/myCareerApi';
 import AdminCareerEditor, { CareerEditorApi, EditTarget } from './AdminCareerEditor';
+import AdminTroubleshootingEditor, { NoteEditTarget, NoteEditorApi } from './AdminTroubleshootingEditor';
+import MyTroubleshootingList from './MyTroubleshootingList';
 import MyCareerAiDraft from './MyCareerAiDraft';
 import { EditButton, EntryBody, ProjectItem } from './AdminCareer';
 import './Mypage.css';
@@ -26,12 +38,21 @@ import './MyCareer.css';
 
 const MY_API: CareerEditorApi = { create: createMyCareer, update: updateMyCareer, remove: deleteMyCareer };
 
+/** 사용자 기록은 slug 가 없고 id 로 찾는다 */
+const MY_TS_API: NoteEditorApi = {
+  create: createMyTroubleshooting,
+  update: (note, input) => updateMyTroubleshooting(note.id, input),
+  remove: (note) => deleteMyTroubleshooting(note.id),
+  withSlug: false,
+};
+
 /**
  * 마이페이지 "내 경력". 회사·프로젝트(경력기술서)·학력·자격증을 적어 두고 회사별로 묶어 본다.
  *
  * 관리자 경력 화면(AdminCareer)과 보여주는 방식·편집 모달을 같이 쓰고, 저장처만 사용자 본인의
- * 경력(/api/my-career)이다. 적어 둔 것은 '전체 복사' 로 마크다운 한 덩어리로 뽑아
- * 이력서·자기소개서 초안에 붙여 쓸 수 있다.
+ * 경력(/api/my-career)이다. 같은 화면 아래쪽에 트러블슈팅 기록(/api/my-career/troubleshooting)도
+ * 함께 적는다 — 메뉴를 따로 두지 않는다. '전체 복사' 는 경력과 트러블슈팅을 마크다운 한 덩어리로 뽑아
+ * 이력서·포트폴리오 초안에 붙여 쓰게 한다.
  */
 const MyCareer: React.FC = () => {
   const history = useHistory();
@@ -41,6 +62,10 @@ const MyCareer: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState('');
   const [copyState, setCopyState] = useState<'idle' | 'done' | 'failed'>('idle');
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [notes, setNotes] = useState<TroubleshootingDetail[] | null>(null);
+  // 트러블슈팅만 못 불러온 사유(옛 서버 등). 경력은 그대로 보여 주고 그 칸 안에만 안내한다
+  const [notesError, setNotesError] = useState('');
+  const [noteTarget, setNoteTarget] = useState<NoteEditTarget | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   // AI 초안의 '고쳐서 저장' 으로 편집 모달을 열었으면, 닫을 때 남은 초안 화면으로 돌아간다
   const [backToAi, setBackToAi] = useState(false);
@@ -52,16 +77,32 @@ const MyCareer: React.FC = () => {
     }
   }, [isLoggedIn, history]);
 
+  const loadNotes = useCallback(async () => {
+    try {
+      setNotes(await fetchMyTroubleshooting());
+      setNotesError('');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '트러블슈팅 기록을 가져오지 못했습니다.';
+      // 아직 API 가 없는 서버면 칸 안의 안내로 충분하다. 그 밖의 실패는 알림으로도 알린다
+      setNotesError(message);
+      if (message !== TS_UNAVAILABLE) {
+        setErrorMessage(message);
+      }
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setIsLoading(true);
     try {
-      setEntries(await fetchMyCareer());
+      // 둘은 서로 기다릴 이유가 없다. 트러블슈팅 실패가 경력 화면을 막지 않게 따로 받는다
+      const [career] = await Promise.all([fetchMyCareer(), loadNotes()]);
+      setEntries(career);
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : '경력을 가져오지 못했습니다.');
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [loadNotes]);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -69,9 +110,12 @@ const MyCareer: React.FC = () => {
     }
   }, [isLoggedIn, load]);
 
+  const noteList = notes ?? [];
+  const totalCount = (entries?.length ?? 0) + noteList.length;
+
   const handleCopyAll = async () => {
-    if (!entries || entries.length === 0) return;
-    const ok = await copyToClipboard(careerToText(entries));
+    if (totalCount === 0) return;
+    const ok = await copyToClipboard(myCareerAllToText(entries ?? [], noteList));
     setCopyState(ok ? 'done' : 'failed');
     if (!ok) {
       setErrorMessage('클립보드에 넣지 못했습니다. 브라우저 권한을 확인해 주세요.');
@@ -97,6 +141,23 @@ const MyCareer: React.FC = () => {
     load();
   };
 
+  const handleNoteSaved = () => {
+    setNoteTarget(null);
+    loadNotes();
+  };
+
+  // 프로젝트 칸 자동완성: 이미 쓴 프로젝트 이름 + 회사 이름
+  const noteProjects = Array.from(new Set([...noteList.map((n) => n.project), ...companies.map((c) => c.name)]));
+
+  const troubleshootingSection = (
+    <MyTroubleshootingList
+      notes={notes}
+      unavailable={notesError === TS_UNAVAILABLE ? notesError : ''}
+      onAdd={() => setNoteTarget({ preset: {} })}
+      onEdit={(note) => setNoteTarget({ note })}
+    />
+  );
+
   const editDraft = (preset: Partial<CareerForm>) => {
     setAiOpen(false);
     setBackToAi(true);
@@ -120,8 +181,8 @@ const MyCareer: React.FC = () => {
               <div>
                 <h1>내 경력</h1>
                 <p>
-                  회사·프로젝트·학력·자격증을 적어 두세요.
-                  {entries ? ` 전체 ${list.length}건.` : ''}
+                  회사·프로젝트·학력·자격증과 트러블슈팅을 적어 두세요.
+                  {entries ? ` 경력 ${list.length}건 · 트러블슈팅 ${noteList.length}건.` : ''}
                 </p>
               </div>
               <div className="ts-head-actions">
@@ -133,16 +194,16 @@ const MyCareer: React.FC = () => {
                   <IonIcon slot="start" icon={sparklesOutline} />
                   AI 로 채우기
                 </IonButton>
-                {/* 마크다운으로 복사 — 이력서·자기소개서 초안을 쓸 때 붙여 넣는 용도 */}
+                {/* 경력 + 트러블슈팅을 마크다운으로 복사 — 이력서·포트폴리오 초안에 붙여 넣는 용도 */}
                 <IonButton
                   fill="outline"
                   size="default"
                   onClick={handleCopyAll}
-                  disabled={isLoading || list.length === 0}
+                  disabled={isLoading || totalCount === 0}
                   color={copyState === 'failed' ? 'danger' : copyState === 'done' ? 'success' : undefined}
                 >
                   <IonIcon slot="start" icon={copyState === 'done' ? checkmarkOutline : copyOutline} />
-                  {copyState === 'done' ? `${list.length}건 복사됨` : copyState === 'failed' ? '복사 실패' : '전체 복사'}
+                  {copyState === 'done' ? `${totalCount}건 복사됨` : copyState === 'failed' ? '복사 실패' : '전체 복사'}
                 </IonButton>
               </div>
             </header>
@@ -153,6 +214,7 @@ const MyCareer: React.FC = () => {
                 <span>경력을 불러오는 중...</span>
               </div>
             ) : list.length === 0 ? (
+              <div className="ts-list">
               <div className="ts-empty my-career-empty">
                 아직 적어 둔 경력이 없습니다.
                 <br />
@@ -167,6 +229,8 @@ const MyCareer: React.FC = () => {
                     이력서로 한 번에 채우기
                   </IonButton>
                 </div>
+              </div>
+              {troubleshootingSection}
               </div>
             ) : (
               <div className="ts-list">
@@ -255,6 +319,8 @@ const MyCareer: React.FC = () => {
                     </div>
                   </section>
                 )}
+
+                {troubleshootingSection}
               </div>
             )}
           </div>
@@ -266,6 +332,14 @@ const MyCareer: React.FC = () => {
           companies={companies.map((c) => c.name)}
           onClose={closeEditor}
           onSaved={handleSaved}
+        />
+
+        <AdminTroubleshootingEditor
+          api={MY_TS_API}
+          target={noteTarget}
+          projects={noteProjects}
+          onClose={() => setNoteTarget(null)}
+          onSaved={handleNoteSaved}
         />
 
         <MyCareerAiDraft

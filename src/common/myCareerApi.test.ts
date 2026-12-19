@@ -1,5 +1,15 @@
 import { CareerEntry } from './careerApi';
-import { CareerDraft, draftErrorMessage, draftToForm, draftToInput, myCareerErrorMessage, withListDefaults } from './myCareerApi';
+import { TroubleshootingDetail } from './troubleshootingApi';
+import {
+  CareerDraft,
+  draftErrorMessage,
+  draftToForm,
+  draftToInput,
+  myCareerAllToText,
+  myCareerErrorMessage,
+  withListDefaults,
+  withNoteDefaults,
+} from './myCareerApi';
 
 // axios 1.x 는 ESM 이라 CRA jest 가 변환하지 못한다. 여기서 쓰는 건 isAxiosError 뿐이라 그것만 흉내 낸다
 // (adminApi 는 불러오는 순간 axios.create 를 부르므로, 토큰 갱신 모듈은 axios 를 쓰므로 같이 막는다).
@@ -96,5 +106,51 @@ describe('draftErrorMessage', () => {
 
   it('시간 초과는 나눠서 다시 하라고 한다', () => {
     expect(draftErrorMessage({ isAxiosError: true, code: 'ECONNABORTED' })).toContain('오래 걸려');
+  });
+});
+
+describe('트러블슈팅 · 전체 복사', () => {
+  const note = withNoteDefaults({
+    id: 7,
+    slug: null,
+    occurredOn: '2026-03-02',
+    project: '결제',
+    title: '커넥션 풀 고갈로 500',
+    symptom: 'HikariPool-1 - Connection is not available',
+    rootCause: '긴 트랜잭션',
+    resolution: '타임아웃 조정',
+  } as unknown as TroubleshootingDetail);
+
+  const company = withListDefaults({
+    id: 1,
+    entryType: 'company',
+    company: '네카라',
+    title: '백엔드 개발',
+    startedOn: '2024-01-01',
+    endedOn: null,
+  } as unknown as CareerEntry);
+
+  it('withNoteDefaults 는 slug 를 빈 문자열로, 목록 칸을 빈 배열로 채운다', () => {
+    expect(note.slug).toBe('');
+    expect(note.tags).toEqual([]);
+    expect(note.techStack).toEqual([]);
+    expect(note.referenceLinks).toEqual([]);
+  });
+
+  it('경력과 트러블슈팅을 한 문서로 잇는다', () => {
+    const text = myCareerAllToText([company], [note]);
+    expect(text).toContain('# 경력 기록 1건');
+    expect(text).toContain('# 트러블슈팅 기록 1건');
+    expect(text).toContain('## 커넥션 풀 고갈로 500');
+    expect(text).toContain('HikariPool-1 - Connection is not available');
+    expect(text.indexOf('# 경력 기록')).toBeLessThan(text.indexOf('# 트러블슈팅 기록'));
+    // 사용자 기록에는 slug 가 없으니 slug 줄도 없어야 한다
+    expect(text).not.toContain('slug');
+  });
+
+  it('한쪽이 비면 그쪽 제목은 넣지 않는다', () => {
+    expect(myCareerAllToText([], [note])).not.toContain('경력 기록');
+    expect(myCareerAllToText([company], [])).not.toContain('트러블슈팅 기록');
+    expect(myCareerAllToText([], [])).toBe('');
   });
 });

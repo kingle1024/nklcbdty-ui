@@ -4,6 +4,7 @@ import { closeOutline, trashOutline } from 'ionicons/icons';
 import {
   NoteForm,
   TroubleshootingDetail,
+  TroubleshootingInput,
   createNote,
   deleteNote,
   emptyNoteForm,
@@ -18,8 +19,28 @@ import './AdminCareer.css';
 /** 무엇을 편집하는지. note 가 있으면 수정, 없으면 새 기록 */
 export type NoteEditTarget = { note: TroubleshootingDetail } | { preset: Partial<NoteForm> };
 
+/**
+ * 저장처. 관리자 기록은 slug 로, 마이페이지 기록은 id 로 찾는다 — 그래서 대상 기록을 통째로 넘긴다.
+ * withSlug 가 false 면 slug 칸을 그리지 않는다(마이페이지 기록에는 slug 가 없다).
+ */
+export interface NoteEditorApi {
+  create: (input: TroubleshootingInput) => Promise<TroubleshootingDetail>;
+  update: (note: TroubleshootingDetail, input: TroubleshootingInput) => Promise<TroubleshootingDetail>;
+  remove: (note: TroubleshootingDetail) => Promise<void>;
+  withSlug: boolean;
+}
+
+const ADMIN_API: NoteEditorApi = {
+  create: createNote,
+  update: (note, input) => updateNote(note.slug, input),
+  remove: (note) => deleteNote(note.slug),
+  withSlug: true,
+};
+
 interface Props {
   target: NoteEditTarget | null;
+  /** 저장처. 비우면 관리자 기록(/api/admin/troubleshooting) */
+  api?: NoteEditorApi;
   /** 프로젝트 칸 자동완성. 같은 프로젝트가 표기 차이로 필터에서 갈라지지 않게 */
   projects: string[];
   onClose: () => void;
@@ -43,7 +64,7 @@ const BODY_FIELDS: Array<{ key: keyof NoteForm; label: string; rows: number; hin
  * 확인 창은 ion-alert 대신 window.confirm — 모달 위에 alert 를 겹치면 포커스가 엉키기 쉽다.
  * 본문 칸은 등폭 글꼴이다. 로그를 붙여 넣으면 줄 맞춤이 살아 있어야 읽힌다.
  */
-const AdminTroubleshootingEditor: React.FC<Props> = ({ target, projects, onClose, onSaved }) => {
+const AdminTroubleshootingEditor: React.FC<Props> = ({ target, api = ADMIN_API, projects, onClose, onSaved }) => {
   const [form, setForm] = useState<NoteForm>(emptyNoteForm());
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -72,7 +93,7 @@ const AdminTroubleshootingEditor: React.FC<Props> = ({ target, projects, onClose
     setError('');
     try {
       const input = noteFormToInput(form);
-      const saved = editing ? await updateNote(editing.slug, input) : await createNote(input);
+      const saved = editing ? await api.update(editing, input) : await api.create(input);
       onSaved(saved);
     } catch (e) {
       setError(e instanceof Error ? e.message : '저장하지 못했습니다.');
@@ -87,7 +108,7 @@ const AdminTroubleshootingEditor: React.FC<Props> = ({ target, projects, onClose
     setIsSaving(true);
     setError('');
     try {
-      await deleteNote(editing.slug);
+      await api.remove(editing);
       onSaved(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : '삭제하지 못했습니다.');
@@ -181,7 +202,7 @@ const AdminTroubleshootingEditor: React.FC<Props> = ({ target, projects, onClose
           </label>
 
           {/* 상세 화면 주소라 만든 뒤에는 바꾸지 않는다 */}
-          {editing ? (
+          {!api.withSlug ? null : editing ? (
             <p className="ts-editor-slug">
               slug <span className="ts-mono">{editing.slug}</span> (바꿀 수 없음)
             </p>
