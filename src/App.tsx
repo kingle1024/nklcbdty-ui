@@ -41,6 +41,7 @@ import AdminTroubleshooting from './pages/AdminTroubleshooting';
 import AdminTroubleshootingDetail from './pages/AdminTroubleshootingDetail';
 import AdminCareer from './pages/AdminCareer';
 import AdminWelfareCategories from './pages/AdminWelfareCategories';
+import AdminMembers from './pages/AdminMembers';
 import AdminVisitors from './pages/AdminVisitors';
 import AdminCrawl from './pages/AdminCrawl';
 import Board from './pages/Board';
@@ -89,6 +90,7 @@ const App: React.FC = () => {
               />
               <Route path='/admin/career' component={AdminCareer} exact={true} />
               <Route path='/admin/welfare-categories' component={AdminWelfareCategories} exact={true} />
+              <Route path='/admin/members' component={AdminMembers} exact={true} />
               <Route path='/admin/visitors' component={AdminVisitors} exact={true} />
               <Route path='/admin/crawl' component={AdminCrawl} exact={true} />
 

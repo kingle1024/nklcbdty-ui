@@ -1,13 +1,14 @@
 import React from 'react';
 import { useHistory, useLocation } from 'react-router-dom';
 import { IonIcon } from '@ionic/react';
-import { gridOutline, peopleOutline, trashOutline, homeOutline, logOutOutline, bugOutline, briefcaseOutline, giftOutline, pulseOutline, cloudDownloadOutline } from 'ionicons/icons';
+import { gridOutline, peopleOutline, trashOutline, homeOutline, logOutOutline, bugOutline, briefcaseOutline, giftOutline, pulseOutline, cloudDownloadOutline, personOutline } from 'ionicons/icons';
 import { clearAdminAuth } from './adminToken';
 import { useAuth } from './AuthContextType';
 
 // 관리자 페이지 공통 사이드바. 신규 관리자 메뉴는 여기 MENU 에 추가하면 모든 관리자 페이지에 노출됨.
 const MENU: Array<{ label: string; path: string; icon: string }> = [
   { label: '관리자 홈', path: '/admin', icon: gridOutline },
+  { label: '회원 관리', path: '/admin/members', icon: personOutline },
   { label: '구독 관리', path: '/admin/subscriptions', icon: peopleOutline },
   { label: '접속 로그', path: '/admin/visitors', icon: pulseOutline },
   { label: '크롤링 관리', path: '/admin/crawl', icon: cloudDownloadOutline },
