@@ -1,0 +1,97 @@
+/* 표·검색·빈 상태는 AdminVisitors.css 의 visitors-* 를 같이 쓴다. */
+.member-login-id {
+  font-weight: 700;
+}
+
+.member-reset-btn {
+  border: 1px solid #3880ff;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  background: #fff;
+  color: #3880ff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.member-reset {
+  border: 1px solid #3880ff;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  background: #f7faff;
+  color: #333;
+  font-size: 13px;
+}
+
+.member-reset h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.member-reset p {
+  margin: 0 0 10px;
+  color: #666;
+}
+
+.member-reset form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.member-reset input {
+  flex: 1 1 240px;
+  max-width: 360px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 14px;
+  background: #fff;
+  color: #333;
+}
+
+.member-reset button {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
+  background: #fff;
+  color: #333;
+  cursor: pointer;
+}
+
+.member-reset button.is-primary {
+  border-color: #3880ff;
+  background: #3880ff;
+  color: #fff;
+}
+
+.member-reset button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.member-reset .member-reset-error {
+  margin: 10px 0 0;
+  color: #eb445a;
+}
+
+.member-reset dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0 0 10px;
+}
+
+.member-reset dt {
+  color: #666;
+}
+
+.member-reset dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  user-select: all;
+}

@@ -8,7 +8,7 @@ import {
   IonSpinner,
   IonIcon,
 } from '@ionic/react';
-import { lockClosedOutline, peopleOutline, trashOutline, logOutOutline, bugOutline, briefcaseOutline, pulseOutline, cloudDownloadOutline } from 'ionicons/icons';
+import { lockClosedOutline, peopleOutline, trashOutline, logOutOutline, bugOutline, briefcaseOutline, pulseOutline, cloudDownloadOutline, personOutline } from 'ionicons/icons';
 import { Helmet } from 'react-helmet';
 import CommonHeader from '../common/CommonHeader';
 import AdminSidebar from '../common/AdminSidebar';
@@ -154,6 +154,13 @@ const AdminHome: React.FC = () => {
             </header>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+              <div style={cardStyle} onClick={() => history.push('/admin/members')}>
+                <IonIcon icon={personOutline} style={{ fontSize: 28, color: '#db2777' }} />
+                <div>
+                  <div style={{ fontWeight: 700 }}>회원 관리</div>
+                  <div style={{ fontSize: 13, color: '#888' }}>회원 목록·비밀번호 초기화</div>
+                </div>
+              </div>
               <div style={cardStyle} onClick={() => history.push('/admin/subscriptions')}>
                 <IonIcon icon={peopleOutline} style={{ fontSize: 28, color: '#3880ff' }} />
                 <div>
